@@ -321,6 +321,75 @@ h1 > span {
 .primary-button:hover {
   background: #cf592b;
 }
+.pdf-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 9px;
+  background: transparent;
+  color: #2f6a51;
+  border: 1px solid #cfdad4;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pdf-open:hover {
+  background: #f1f6f2;
+}
+.pdf-open:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pdf-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.pdf-form .settings-label {
+  margin: 8px 0 4px;
+}
+.pdf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.pdf-chip {
+  padding: 8px 13px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #33443f;
+  cursor: pointer;
+}
+.pdf-chip.chosen {
+  background: #fff0e5;
+  border-color: #df9f7e;
+  color: #ae451e;
+}
+.pdf-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.pdf-note {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: #697b70;
+}
+.pdf-form .preferences {
+  margin-top: 12px;
+  padding-top: 14px;
+}
+.pdf-form .primary-button {
+  margin-top: 14px;
+}
 .settings-note {
   display: flex;
   gap: 10px;

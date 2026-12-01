@@ -69,6 +69,16 @@ import {
   type Player,
   type Session,
 } from '@/lib/game';
+import {
+  MIXED_COUNT,
+  PRINT_LEVEL_NAMES,
+  WORKSHEET_COUNTS,
+  buildWorksheet,
+  worksheetFileName,
+  worksheetSubtitle,
+  type WorksheetCount,
+} from '@/lib/worksheet';
+import { worksheetPdf } from '@/lib/pdf';
 
 const sizeDescriptions: Record<Size, string> = {
   4: 'İlk keşif · 9 yaş ve yeni başlayanlar',
@@ -141,6 +151,13 @@ export default function Home() {
     [status, setStatus] = useState(''),
     [canInstall, setCanInstall] = useState(false),
     [installHelp, setInstallHelp] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false),
+    [dlSize, setDlSize] = useState<Size>(6),
+    [dlLevel, setDlLevel] = useState(1),
+    [dlMixed, setDlMixed] = useState(false),
+    [dlCount, setDlCount] = useState<WorksheetCount>(2),
+    [dlAnswers, setDlAnswers] = useState(false),
+    [dlBusy, setDlBusy] = useState(false);
   const installEvent = useRef<InstallEvent | null>(null),
     recorded = useRef(''),
     gameRef = useRef(game),
@@ -156,6 +173,8 @@ export default function Home() {
   const blocked =
     game.paused || help || share || !!pending || installHelp || busy;
   const raceReady = mode === 'versus' && !game.started;
+  const pdfPuzzleCount = dlMixed ? MIXED_COUNT : dlCount;
+  const pdfPageCount = (pdfPuzzleCount / 2) * (dlAnswers ? 2 : 1);
 
   useEffect(() => {
     let active = true;
@@ -395,6 +414,40 @@ export default function Home() {
       setCopied(true);
     } catch {
       setStatus('Otomatik kopyalanamadı. Bağlantıyı seçip kopyalayabilirsin.');
+    }
+  }
+  async function downloadWorksheet() {
+    if (dlBusy) return;
+    setDlBusy(true);
+    const request = { size: dlSize, level: dlLevel, mixed: dlMixed, count: dlCount };
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      const items = buildWorksheet(request);
+      const bytes = worksheetPdf(items, {
+        title: 'Sudoku · Zihin Atölyesi',
+        subtitle: worksheetSubtitle(request),
+        answers: dlAnswers,
+        footer: 'sudokuoyna.vercel.app',
+      });
+      const name = worksheetFileName(request);
+      const url = URL.createObjectURL(
+        new Blob([bytes.slice()], { type: 'application/pdf' }),
+      );
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      setDownloadOpen(false);
+      const pages = (items.length / 2) * (dlAnswers ? 2 : 1);
+      setStatus(`${name} indirildi · ${pages} sayfa.`);
+    } catch {
+      setStatus('PDF hazırlanamadı. Lütfen tekrar dene.');
+    } finally {
+      setDlBusy(false);
     }
   }
   async function install() {
@@ -658,6 +711,18 @@ export default function Home() {
                       : 'Yeni oyun'}
                 <ArrowRight size={18} />
               </button>
+              <button
+                className="pdf-open"
+                disabled={!loaded || busy}
+                onClick={() => {
+                  setDlSize(size);
+                  setDlLevel(level);
+                  setDownloadOpen(true);
+                }}
+              >
+                <Download size={17} />
+                Yazdırılabilir bulmaca indir
+              </button>
               {(size !== game.puzzle.size || level !== game.puzzle.level) && (
                 <p className="setting-pending">
                   Seçimin yeni oyunda uygulanacak.
@@ -913,6 +978,116 @@ export default function Home() {
           </span>
         </footer>
       </main>
+
+      <Dialog
+        open={downloadOpen}
+        onOpenChange={(open) => {
+          if (!dlBusy) setDownloadOpen(open);
+        }}
+      >
+        <DialogContent className="workshop-dialog" showCloseButton={false}>
+          <DialogClose
+            className="dialog-x"
+            aria-label="Kapat"
+            disabled={dlBusy}
+          >
+            <X size={20} />
+          </DialogClose>
+          <div className="dialog-emblem">
+            <Download size={28} />
+          </div>
+          <DialogTitle>Yazdırılabilir bulmaca</DialogTitle>
+          <DialogDescription>
+            Her sayfada 2 bulmaca altlı üstlü yer alır. İndir, yazdır, kalemle
+            çöz.
+          </DialogDescription>
+          <div className="pdf-form">
+            <p className="settings-label">Tahta boyutu</p>
+            <div className="pdf-chips">
+              {SIZES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`pdf-chip ${dlSize === n ? 'chosen' : ''}`}
+                  aria-pressed={dlSize === n}
+                  disabled={dlBusy}
+                  onClick={() => setDlSize(n)}
+                >
+                  {n}×{n}
+                </button>
+              ))}
+            </div>
+            <p className="settings-label">Seviye</p>
+            <div className="pdf-chips">
+              {PRINT_LEVEL_NAMES.map((name, i) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={`pdf-chip ${!dlMixed && dlLevel === i ? 'chosen' : ''}`}
+                  aria-pressed={!dlMixed && dlLevel === i}
+                  disabled={dlBusy}
+                  onClick={() => {
+                    setDlLevel(i);
+                    setDlMixed(false);
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`pdf-chip ${dlMixed ? 'chosen' : ''}`}
+                aria-pressed={dlMixed}
+                disabled={dlBusy}
+                onClick={() => setDlMixed(true)}
+              >
+                {`Her seviyeden 2'şer`}
+              </button>
+            </div>
+            <p className="settings-label">Kaç bulmaca</p>
+            <div className="pdf-chips">
+              {WORKSHEET_COUNTS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`pdf-chip ${!dlMixed && dlCount === n ? 'chosen' : ''}`}
+                  aria-pressed={!dlMixed && dlCount === n}
+                  disabled={dlMixed || dlBusy}
+                  onClick={() => setDlCount(n)}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="pdf-note">
+              {pdfPuzzleCount} bulmaca · {pdfPageCount} sayfa
+              {dlAnswers ? ' (cevap anahtarı dahil)' : ''}
+              {!dlAnswers && pdfPuzzleCount === 4
+                ? ' · tek yaprak arkalı önlü'
+                : ''}
+            </p>
+            <div className="preferences">
+              <label htmlFor="pdf-answers">
+                Cevap anahtarı ekle
+                <Switch
+                  id="pdf-answers"
+                  checked={dlAnswers}
+                  disabled={dlBusy}
+                  onCheckedChange={setDlAnswers}
+                />
+              </label>
+            </div>
+            <button
+              className="primary-button"
+              onClick={downloadWorksheet}
+              disabled={dlBusy}
+            >
+              {dlBusy ? 'Hazırlanıyor…' : 'PDF indir'}
+              <Download size={18} />
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={help} onOpenChange={setHelp}>
         <DialogContent className="workshop-dialog" showCloseButton={false}>
