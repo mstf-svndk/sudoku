@@ -2219,32 +2219,6 @@ footer {
 .sos-board button.sos-owner-0 { color: #1d4ed8; }
 .sos-board button.sos-owner-1 { color: #c2410c; }
 .sos-board button:not(:disabled):hover { background: #f0f9ef; }
-/* Her oyunda görünen sabit geri düğmesi */
-.app-back {
-  position: fixed;
-  top: 12px;
-  left: 12px;
-  z-index: 60;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 8px 13px 8px 11px;
-  border: 1px solid #d5e3da;
-  border-radius: 999px;
-  background: #ffffffeb;
-  color: #2f5a48;
-  font-size: 13px;
-  font-weight: 800;
-  text-decoration: none;
-  box-shadow: 0 6px 18px #2433311f;
-  backdrop-filter: blur(6px);
-}
-.app-back:hover { border-color: #8bbfa3; color: #1f6a4b; }
-.sos-focus .app-back { background: #fffffff2; }
-@media (max-width: 600px) {
-  .app-back { top: 8px; left: 8px; min-height: 38px; padding: 7px 11px; font-size: 12px; }
-}
 /* 9x9 tahta: hücreler küçülür, yazı ve çizgiler incelir. */
 .sos-board.cells-9 { gap: 3px; padding: 5px; }
 .sos-board.cells-9 button { font-size: clamp(13px, 2.2vw, 26px); border-radius: 6px; border-width: 1px; }
@@ -2564,3 +2538,186 @@ body:has(.focus-mode, .sos-focus) .pwa-update-notice { display: none; }
   .eyvan-wall-picker button { min-height: 42px; padding: 7px 11px; font-size: 12px; }
   .eyvan-tools .quiet-button span { display: none; }
 }
+
+/* ================= Arayüz sadeleştirme (Aralık 2026) =================
+   Amaç: ölü boşlukları kaldırmak, tekrar eden metni atmak, geri ve
+   tam ekran çıkışını her ekranda görünür kılmak. Yeni kurallar dosyanın
+   sonunda; böylece eski bloklar tek tek düzenlenmeden geri alınabilir. */
+.site-header {
+  height: 60px;
+  padding: 0 24px;
+}
+.brand { font-size: 21px; gap: 10px; letter-spacing: -0.6px; }
+.brand-icon { width: 36px; height: 36px; border-radius: 11px; }
+.brand-icon svg { width: 22px; height: 22px; }
+.brand small { font-size: 8px; letter-spacing: 1.3px; margin-top: 1px; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+.site-header .quiet-button { min-height: 40px; padding: 8px 12px; font-size: 13px; }
+.back-link {
+  border-color: #e2cbbb;
+  color: #a8431c;
+  font-weight: 800;
+  background: #fff8f3;
+}
+.back-link:hover { background: #fff0e5; border-color: #d9a382; }
+
+.page-wrap { padding: 16px 24px 0; }
+.intro { margin-bottom: 14px; }
+.intro h1 { font-size: clamp(22px, 2.6vw, 30px); margin: 6px 0; }
+.intro p { margin: 4px 0 0; font-size: 14px; }
+.eyebrow { font-size: 10px; }
+.mode-tabs { margin-bottom: 14px; }
+.mode-tabs [data-slot='tabs-list'] { padding: 4px; }
+.mode-tabs [data-slot='tabs-trigger'] { min-height: 40px; padding: 8px 15px; }
+
+.workspace { grid-template-columns: 214px minmax(0, 1fr) 206px; gap: 18px; }
+.settings-panel { padding: 4px 0; }
+.settings-panel h2 { margin: 2px 0 14px; font-size: 18px; }
+.settings-panel > label { margin-bottom: 8px; font-size: 13.5px; }
+.size-option { min-height: 44px; }
+.difficulty-option { min-height: 40px; padding: 7px 11px; }
+.helper { margin: 8px 0 14px; }
+.level-description { min-height: 0; margin: 6px 0 12px; }
+.preferences { margin-top: 14px; padding-top: 12px; gap: 12px; }
+.primary-button { min-height: 46px; font-size: 14.5px; }
+.game-card { padding: 18px; border-radius: 16px; }
+.game-heading { margin-bottom: 14px; }
+footer { padding: 14px 0; margin-top: 18px; }
+
+/* Ana sayfa: dört kart tek ekrana sığsın */
+.home-main { padding: 14px 24px 32px; }
+.home-intro { margin: 4px 0 16px; }
+.home-intro h1 { font-size: clamp(28px, 3.4vw, 40px); margin: 6px 0; }
+.home-intro p { font-size: 14px; }
+.workshop-cards { gap: 12px; }
+.workshop-game-card { min-height: 296px; padding: 18px; border-radius: 18px; }
+.choice-art { height: 92px; margin-bottom: 14px; border-radius: 13px; }
+.choice-art span { width: 42px; height: 42px; font-size: 21px; }
+.eyvan-art i { width: 38px; height: 38px; }
+.choice-copy { gap: 7px; }
+.choice-copy strong { font-size: 22px; }
+.choice-copy > span:last-child { font-size: 13px; line-height: 1.5; }
+.choice-go { margin-top: 12px; padding-top: 10px; font-size: 13px; }
+.home-footnote { margin-top: 16px; font-size: 12.5px; }
+
+/* SOS · Kelime Avı · Eyvan */
+.sos-main, .word-main, .eyvan-main { padding: 14px 24px 32px; }
+.sos-heading, .eyvan-heading { margin-bottom: 12px; }
+.sos-heading h1, .eyvan-heading h1 { font-size: clamp(26px, 3.2vw, 34px); margin: 4px 0; }
+.sos-heading p, .eyvan-heading p { font-size: 14px; line-height: 1.5; }
+.sos-setup, .word-setup, .eyvan-setup { padding: 20px; border-radius: 16px; }
+.sos-setup h2, .word-setup h2, .eyvan-setup h2 { font-size: 19px; margin: 0 0 14px; }
+.sos-field { margin: 0 0 16px; gap: 8px; }
+.sos-options button { min-height: 44px; padding: 9px 15px; }
+.sos-rule { margin-top: 12px; font-size: 12.5px; }
+
+/* Odak / tam ekran: geri + çık her zaman görünür */
+.focus-bar {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 45;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.focus-bar > * { pointer-events: auto; }
+.focus-bar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 15px;
+  border: 1px solid #cfdfd6;
+  border-radius: 999px;
+  background: #fffffff2;
+  color: #1f6a4b;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 3px 12px #20362c1a;
+}
+.focus-bar-button:hover { background: #fff; border-color: #8bbfa3; }
+.focus-mode .page-wrap { padding: 62px 10px 10px; }
+.sos-focus .sos-main { padding: 58px 6px 6px; }
+.eyvan-focus .eyvan-main { padding: 58px 10px 8px; }
+.focus-mode .board-wrap { max-width: min(600px, calc(100dvh - 320px)); }
+.sos-focus .sos-board-wrap { width: min(100%, calc(100dvh - 286px), 780px); }
+
+@media (max-width: 1100px) {
+  .workspace { grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
+}
+@media (max-width: 900px) {
+  .workshop-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workshop-game-card { min-height: 0; }
+}
+@media (max-width: 720px) {
+  .site-header { height: 56px; padding: 0 12px; }
+  .brand { font-size: 18px; gap: 8px; }
+  .brand-icon { width: 31px; height: 31px; border-radius: 9px; }
+  .brand-icon svg { width: 19px; height: 19px; }
+  .brand small { display: none; }
+  .site-header .back-link { font-size: 13px; padding: 7px 11px; }
+  .site-header .back-link svg { width: 18px; }
+  .page-wrap, .home-main, .sos-main, .word-main, .eyvan-main { padding: 12px 14px 28px; }
+  .intro { margin-bottom: 12px; }
+  .intro h1, .home-intro h1 { font-size: 24px; }
+  .intro p, .home-intro p { font-size: 13.5px; }
+  .home-intro { margin: 2px 0 14px; }
+  .mode-tabs [data-slot='tabs-trigger'] { padding: 7px 3px; }
+  .workspace { gap: 14px; }
+  .game-card { padding: 14px; }
+  .sos-setup, .word-setup, .eyvan-setup { padding: 16px; }
+  .choice-art { height: 76px; }
+  .choice-copy strong { font-size: 20px; }
+  .sos-heading h1, .eyvan-heading h1 { font-size: 26px; }
+  .focus-bar { top: 8px; left: 8px; right: 8px; }
+  .focus-bar-button { min-height: 42px; padding: 7px 12px; font-size: 12.5px; }
+  .focus-mode .page-wrap { padding: 58px 8px 8px; }
+  .sos-focus .sos-board-wrap { width: min(100%, calc(100dvh - 262px), 780px); }
+}
+@media print {
+  .focus-bar, .back-link { display: none; }
+}
+
+/* Dokunma hedefleri ve mobil başlık düzeltmeleri */
+.icon-button { min-width: 40px; min-height: 40px; }
+@media (max-width: 720px) {
+  .header-actions { gap: 6px; }
+  .header-actions .quiet-button { min-width: 40px; min-height: 40px; padding: 8px; }
+  .icon-button { min-width: 40px; min-height: 40px; }
+  .choice-art { height: 68px; }
+  .choice-go { margin-top: 10px; padding-top: 9px; }
+  .home-footnote { margin-top: 12px; font-size: 12px; }
+}
+
+/* Geri düğmesi solda, marka yanında */
+.header-start { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.header-start .brand { min-width: 0; }
+@media (min-width: 721px) {
+  .install-button { display: none; }
+}
+@media (max-width: 720px) {
+  .header-start { gap: 7px; }
+  .header-start .brand { font-size: 16px; }
+}
+
+/* Kontrast: küçük gri metinler okunur olsun */
+.helper { color: #5c6b63; }
+.level-description { color: #56675e; }
+.choice-tag { color: #5b6b63; }
+.choice-copy > span:last-child { color: #4a5a52; }
+.home-footnote { color: #5f6d66; }
+footer { color: #63716a; }
+.sos-rule { color: #5b6b63; }
+.stats-note, .local-note { color: #5f6d66; }
+.size-option.chosen { background: #ffe8d8; border-color: #d98f66; color: #96380f; }
+.difficulty-option.chosen { background: #dcefe2; border-color: #6f9b80; color: #1f533c; }
+
+/* Diyalog/onay penceresi açıkken odak şeridi gizlenir (üst üste binmesin) */
+body:has([role='dialog'], [role='alertdialog']) .focus-bar { display: none; }
+/* Odak şeridindeki bağlantılar: görünen metinle uyumlu erişilebilir ad */
+.focus-bar-button { white-space: nowrap; }

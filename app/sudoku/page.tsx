@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Link from 'next/link';
-import { AppBackLink } from '@/components/app-back-link';
+import { FocusBar } from '@/components/focus-bar';
 import {
   Grid2X2,
-  Sparkles,
+  ArrowLeft,
   ArrowRight,
   Lightbulb,
   UserRound,
@@ -546,8 +546,13 @@ export default function Home() {
 
   return (
     <div className={`app-shell ${focus ? 'focus-mode' : ''}`}>
-      {focus && <AppBackLink />}
+      {focus && <FocusBar onExit={() => void toggleFullscreen()} />}
       <header className="site-header">
+        <div className="header-start">
+        <Link className="quiet-button back-link" href="/" aria-label="Geri, oyunlar listesine dön">
+          <ArrowLeft size={17} />
+          <span>Geri</span>
+        </Link>
         <Link className="brand" href="/" aria-label="Zihin Atölyesi oyunları">
           <span className="brand-icon">
             <Grid2X2 />
@@ -557,10 +562,8 @@ export default function Home() {
             <small>KÜÇÜK ADIMLAR, BÜYÜK KEŞİFLER</small>
           </span>
         </Link>
+        </div>
         <div className="header-actions">
-          <Link className="quiet-button games-link" href="/" aria-label="Diğer oyunlara geç">
-            <Grid2X2 size={17} /><span>Oyunlar</span>
-          </Link>
           <button
             className="quiet-button install-button"
             onClick={install}
@@ -583,20 +586,12 @@ export default function Home() {
         <div className="intro">
           <div>
             <div className="eyebrow">
-              <span /> HER YAŞTA BİR KEŞİF
+              <span /> SUDOKU
             </div>
             <h1>
-              Biraz düşün, çokça keyif al<span>.</span>
+              Sudoku<span>.</span>
             </h1>
-            <p>Kendi hızında ilerle. Her karede yeni bir şey keşfet.</p>
-          </div>
-          <div className="intro-mark">
-            <Sparkles />
-            <span>
-              Bugün zihnine
-              <br />
-              <strong>bir oyun molası ver.</strong>
-            </span>
+            <p>Tahtayı ve zorluğu seç, kendi hızında çöz.</p>
           </div>
         </div>
         <Tabs
@@ -626,8 +621,7 @@ export default function Home() {
           <aside
             className={`settings-panel ${settingsOpen ? 'mobile-open' : ''}`}
           >
-            <div className="section-caption">SENİN OYUNUN</div>
-            <h2>Nasıl oynayalım?</h2>
+            <h2>Oyun ayarları</h2>
             <button
               className="mobile-settings-toggle"
               onClick={() => setSettingsOpen((v) => !v)}
@@ -664,11 +658,7 @@ export default function Home() {
                   </label>
                 ))}
               </RadioGroup>
-              <p className="helper">
-                {sizeDescriptions[size]}
-                <br />
-                <span>Yaşlar öneridir; seviyeni kendin seç.</span>
-              </p>
+              <p className="helper">{sizeDescriptions[size]}</p>
               <p className="settings-label" id="level-label">
                 Zorluk seviyesi
               </p>
@@ -745,14 +735,6 @@ export default function Home() {
                     onCheckedChange={setShowTimer}
                   />
                 </label>
-              </div>
-              <div className="settings-note">
-                <Sparkles size={18} />
-                <p>
-                  Burada acele etmek yok.
-                  <br />
-                  Düşünmek oyunun bir parçası.
-                </p>
               </div>
             </div>
           </aside>

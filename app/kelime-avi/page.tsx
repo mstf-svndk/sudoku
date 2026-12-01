@@ -79,8 +79,10 @@ export default function WordHuntPage() {
   return (
     <div className="app-shell word-page">
       <header className="site-header">
-        <Link className="brand" href="/" aria-label="Zihin Atölyesi ana sayfa"><span className="brand-icon"><Grid2X2 /></span><span>zihin<span className="brand-light"> atölyesi</span><small>KÜÇÜK ADIMLAR, BÜYÜK KEŞİFLER</small></span></Link>
-        <Link href="/" className="quiet-button"><ArrowLeft size={18} /><span>Oyunlar</span></Link>
+        <div className="header-start">
+          <Link href="/" className="quiet-button back-link" aria-label="Geri, oyunlar listesine dön"><ArrowLeft size={18} /><span>Geri</span></Link>
+          <Link className="brand" href="/" aria-label="Zihin Atölyesi ana sayfa"><span className="brand-icon"><Grid2X2 /></span><span>zihin<span className="brand-light"> atölyesi</span><small>KÜÇÜK ADIMLAR, BÜYÜK KEŞİFLER</small></span></Link>
+        </div>
       </header>
       <main className="word-main">
         <div className="sos-heading"><span className="home-kicker">KELİME OYUNU</span><h1>Kelime Avı<span>.</span></h1><p>İpucunu takip et, harfleri keşfet ve kelimeyi bul.</p></div>

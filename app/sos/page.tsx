@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AppBackLink } from '@/components/app-back-link';
+import { FocusBar } from '@/components/focus-bar';
 import { ArrowLeft, ArrowRight, Bot, Grid2X2, Maximize, Minimize, RotateCcw, UsersRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -104,13 +104,15 @@ export default function SosPage() {
 
   return (
     <div className={`app-shell sos-page ${focus ? 'sos-focus' : ''}`}>
-      {focus && <AppBackLink />}
+      {focus && <FocusBar onExit={() => void toggleFocus()} />}
       <header className="site-header">
-        <Link className="brand" href="/" aria-label="Zihin Atölyesi ana sayfa">
+        <div className="header-start">
+          <Link href="/" className="quiet-button back-link" aria-label="Geri, oyunlar listesine dön"><ArrowLeft size={18} /><span>Geri</span></Link>
+          <Link className="brand" href="/" aria-label="Zihin Atölyesi ana sayfa">
           <span className="brand-icon"><Grid2X2 /></span>
           <span>zihin<span className="brand-light"> atölyesi</span><small>KÜÇÜK ADIMLAR, BÜYÜK KEŞİFLER</small></span>
         </Link>
-        <Link href="/" className="quiet-button"><ArrowLeft size={18} /><span>Oyunlar</span></Link>
+        </div>
       </header>
       <main className="sos-main">
         <div className="sos-heading">
