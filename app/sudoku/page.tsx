@@ -70,13 +70,14 @@ import {
   type Session,
 } from '@/lib/game';
 import {
-  MIXED_COUNT,
   PRINT_LEVEL_NAMES,
-  WORKSHEET_COUNTS,
+  WORKSHEET_STEPS,
   buildWorksheet,
   worksheetFileName,
+  worksheetPlan,
+  worksheetRoute,
   worksheetSubtitle,
-  type WorksheetCount,
+  type WorksheetStepCount,
 } from '@/lib/worksheet';
 import { worksheetPdf } from '@/lib/pdf';
 
@@ -152,11 +153,10 @@ export default function Home() {
     [canInstall, setCanInstall] = useState(false),
     [installHelp, setInstallHelp] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false),
-    [dlSize, setDlSize] = useState<Size>(6),
-    [dlLevel, setDlLevel] = useState(1),
-    [dlMixed, setDlMixed] = useState(false),
-    [dlCount, setDlCount] = useState<WorksheetCount>(2),
-    [dlAnswers, setDlAnswers] = useState(false),
+    [dlSize, setDlSize] = useState<Size>(4),
+    [dlLevel, setDlLevel] = useState(2),
+    [dlSteps, setDlSteps] = useState<WorksheetStepCount>(5),
+    [dlAnswers, setDlAnswers] = useState(true),
     [dlBusy, setDlBusy] = useState(false);
   const installEvent = useRef<InstallEvent | null>(null),
     recorded = useRef(''),
@@ -173,8 +173,10 @@ export default function Home() {
   const blocked =
     game.paused || help || share || !!pending || installHelp || busy;
   const raceReady = mode === 'versus' && !game.started;
-  const pdfPuzzleCount = dlMixed ? MIXED_COUNT : dlCount;
-  const pdfPageCount = (pdfPuzzleCount / 2) * (dlAnswers ? 2 : 1);
+  const pdfRequest = { size: dlSize, level: dlLevel, steps: dlSteps };
+  const pdfPlan = worksheetPlan(pdfRequest);
+  const pdfPuzzleCount = pdfPlan.length * 2;
+  const pdfPageCount = pdfPlan.length * (dlAnswers ? 2 : 1);
 
   useEffect(() => {
     let active = true;
@@ -419,7 +421,7 @@ export default function Home() {
   async function downloadWorksheet() {
     if (dlBusy) return;
     setDlBusy(true);
-    const request = { size: dlSize, level: dlLevel, mixed: dlMixed, count: dlCount };
+    const request = { size: dlSize, level: dlLevel, steps: dlSteps };
     try {
       await new Promise((resolve) => setTimeout(resolve, 40));
       const items = buildWorksheet(request);
@@ -980,11 +982,11 @@ export default function Home() {
           </div>
           <DialogTitle>Yazdırılabilir bulmaca</DialogTitle>
           <DialogDescription>
-            Her sayfada 2 bulmaca altlı üstlü yer alır. İndir, yazdır, kalemle
-            çöz.
+            Her sayfada aynı seviyeden 2 bulmaca altlı üstlü yer alır, sonraki
+            sayfada bir üst basamağa geçilir. Cevap anahtarı arkadadır.
           </DialogDescription>
           <div className="pdf-form">
-            <p className="settings-label">Tahta boyutu</p>
+            <p className="settings-label">Başlangıç tahtası</p>
             <div className="pdf-chips">
               {SIZES.map((n) => (
                 <button
@@ -999,52 +1001,43 @@ export default function Home() {
                 </button>
               ))}
             </div>
-            <p className="settings-label">Seviye</p>
+            <p className="settings-label">Başlangıç seviyesi</p>
             <div className="pdf-chips">
               {PRINT_LEVEL_NAMES.map((name, i) => (
                 <button
                   key={name}
                   type="button"
-                  className={`pdf-chip ${!dlMixed && dlLevel === i ? 'chosen' : ''}`}
-                  aria-pressed={!dlMixed && dlLevel === i}
+                  className={`pdf-chip ${dlLevel === i ? 'chosen' : ''}`}
+                  aria-pressed={dlLevel === i}
                   disabled={dlBusy}
-                  onClick={() => {
-                    setDlLevel(i);
-                    setDlMixed(false);
-                  }}
+                  onClick={() => setDlLevel(i)}
                 >
                   {name}
                 </button>
               ))}
-              <button
-                type="button"
-                className={`pdf-chip ${dlMixed ? 'chosen' : ''}`}
-                aria-pressed={dlMixed}
-                disabled={dlBusy}
-                onClick={() => setDlMixed(true)}
-              >
-                {`Her seviyeden 2'şer`}
-              </button>
             </div>
-            <p className="settings-label">Kaç bulmaca</p>
+            <p className="settings-label">Kaç adım</p>
             <div className="pdf-chips">
-              {WORKSHEET_COUNTS.map((n) => (
+              {WORKSHEET_STEPS.map((n) => (
                 <button
                   key={n}
                   type="button"
-                  className={`pdf-chip ${!dlMixed && dlCount === n ? 'chosen' : ''}`}
-                  aria-pressed={!dlMixed && dlCount === n}
-                  disabled={dlMixed || dlBusy}
-                  onClick={() => setDlCount(n)}
+                  className={`pdf-chip ${dlSteps === n ? 'chosen' : ''}`}
+                  aria-pressed={dlSteps === n}
+                  disabled={dlBusy}
+                  onClick={() => setDlSteps(n)}
                 >
                   {n}
                 </button>
               ))}
             </div>
+            <p className="pdf-note pdf-route">{worksheetRoute(pdfRequest)}</p>
             <p className="pdf-note">
               {pdfPuzzleCount} bulmaca · {pdfPageCount} sayfa
-              {dlAnswers ? ' (cevap anahtarı dahil)' : ''}
-              {!dlAnswers && pdfPuzzleCount === 4
+              {dlAnswers
+                ? ` (${pdfPlan.length} soru + ${pdfPlan.length} cevap)`
+                : ''}
+              {!dlAnswers && pdfPageCount === 2
                 ? ' · tek yaprak arkalı önlü'
                 : ''}
             </p>

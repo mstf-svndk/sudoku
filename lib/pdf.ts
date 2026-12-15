@@ -318,11 +318,12 @@ export function worksheetPdf(
   rows.forEach((row) => {
     pages.push(drawPage(row, options, pageNumber, pageCount, false));
     pageNumber += 1;
-  });
-  if (options.answers)
-    rows.forEach((row) => {
+    // Cevaplar hemen kendi bulmaca sayfasının arkasına gelir; arkalı önlü
+    // yazdırınca her sayfanın arkası kendi cevap anahtarı olur.
+    if (options.answers) {
       pages.push(drawPage(row, options, pageNumber, pageCount, true));
       pageNumber += 1;
-    });
+    }
+  });
   return assemble(pages);
 }

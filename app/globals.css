@@ -2721,3 +2721,6 @@ footer { color: #63716a; }
 body:has([role='dialog'], [role='alertdialog']) .focus-bar { display: none; }
 /* Odak şeridindeki bağlantılar: görünen metinle uyumlu erişilebilir ad */
 .focus-bar-button { white-space: nowrap; }
+
+/* Indirme penceresinde adim rotasi */
+.pdf-route { color: #33443f; font-weight: 650; }
