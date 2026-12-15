@@ -81,6 +81,22 @@ import {
 } from '@/lib/worksheet';
 import { worksheetPdf } from '@/lib/pdf';
 
+let worksheetFontPromise: Promise<Uint8Array | null> | null = null;
+function loadWorksheetFont(): Promise<Uint8Array | null> {
+  if (!worksheetFontPromise) {
+    worksheetFontPromise = fetch('/fonts/DejaVuSans.ttf')
+      .then((response) => (response.ok ? response.arrayBuffer() : null))
+      .then((buffer) => (buffer ? new Uint8Array(buffer) : null))
+      .catch(() => null)
+      .then((bytes) => {
+        // Bir sonraki indirmede yeniden denenebilsin.
+        if (!bytes) worksheetFontPromise = null;
+        return bytes;
+      });
+  }
+  return worksheetFontPromise;
+}
+
 const sizeDescriptions: Record<Size, string> = {
   4: 'İlk keşif · 9 yaş ve yeni başlayanlar',
   6: 'Bir adım ileri · 9–11 yaş için güzel bir başlangıç',
@@ -157,6 +173,7 @@ export default function Home() {
     [dlLevel, setDlLevel] = useState(2),
     [dlSteps, setDlSteps] = useState<WorksheetStepCount>(5),
     [dlAnswers, setDlAnswers] = useState(true),
+    [dlName, setDlName] = useState(''),
     [dlBusy, setDlBusy] = useState(false);
   const installEvent = useRef<InstallEvent | null>(null),
     recorded = useRef(''),
@@ -425,12 +442,18 @@ export default function Home() {
     try {
       await new Promise((resolve) => setTimeout(resolve, 40));
       const items = buildWorksheet(request);
-      const bytes = worksheetPdf(items, {
-        title: 'Sudoku · Zihin Atölyesi',
-        subtitle: worksheetSubtitle(request),
-        answers: dlAnswers,
-        footer: 'sudokuoyna.vercel.app',
-      });
+      const fontBytes = await loadWorksheetFont();
+      const bytes = worksheetPdf(
+        items,
+        {
+          title: 'Sudoku · Zihin Atölyesi',
+          subtitle: worksheetSubtitle(request),
+          answers: dlAnswers,
+          footer: 'sudokuoyna.vercel.app',
+          studentName: dlName,
+        },
+        fontBytes,
+      );
       const name = worksheetFileName(request);
       const url = URL.createObjectURL(
         new Blob([bytes.slice()], { type: 'application/pdf' }),
@@ -709,6 +732,7 @@ export default function Home() {
                 onClick={() => {
                   setDlSize(size);
                   setDlLevel(level);
+                  setDlName('');
                   setDownloadOpen(true);
                 }}
               >
@@ -986,6 +1010,20 @@ export default function Home() {
             sayfada bir üst basamağa geçilir. Cevap anahtarı arkadadır.
           </DialogDescription>
           <div className="pdf-form">
+            <label className="settings-label" htmlFor="pdf-student">
+              Öğrenci adı (isteğe bağlı)
+            </label>
+            <input
+              id="pdf-student"
+              className="pdf-name"
+              type="text"
+              value={dlName}
+              maxLength={40}
+              placeholder="Boş bırakabilirsin"
+              autoComplete="off"
+              disabled={dlBusy}
+              onChange={(event) => setDlName(event.target.value)}
+            />
             <p className="settings-label">Başlangıç tahtası</p>
             <div className="pdf-chips">
               {SIZES.map((n) => (

@@ -2724,3 +2724,23 @@ body:has([role='dialog'], [role='alertdialog']) .focus-bar { display: none; }
 
 /* Indirme penceresinde adim rotasi */
 .pdf-route { color: #33443f; font-weight: 650; }
+
+/* Indirme penceresinde ogrenci adi */
+.pdf-name {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  color: #263a33;
+}
+.pdf-name::placeholder { color: #8b978f; }
+.pdf-name:focus {
+  outline: 2px solid #9fc7b1;
+  outline-offset: 1px;
+  border-color: #6aa284;
+}
+.pdf-name:disabled { opacity: 0.55; }
