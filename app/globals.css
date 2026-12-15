@@ -2735,7 +2735,9 @@ body:has([role='dialog'], [role='alertdialog']) .focus-bar { display: none; }
   background: #fff;
   font-family: inherit;
   font-size: 15px;
+  line-height: 1.4;
   color: #263a33;
+  resize: vertical;
 }
 .pdf-name::placeholder { color: #8b978f; }
 .pdf-name:focus {

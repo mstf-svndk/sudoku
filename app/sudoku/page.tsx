@@ -73,13 +73,24 @@ import {
   PRINT_LEVEL_NAMES,
   WORKSHEET_STEPS,
   buildWorksheet,
+  worksheetAnswersFileName,
   worksheetFileName,
   worksheetPlan,
   worksheetRoute,
   worksheetSubtitle,
   type WorksheetStepCount,
 } from '@/lib/worksheet';
-import { worksheetPdf } from '@/lib/pdf';
+import { worksheetDocuments } from '@/lib/pdf';
+
+const MAX_STUDENT_NAMES = 10;
+
+function parseStudentNames(value: string) {
+  return value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, MAX_STUDENT_NAMES);
+}
 
 let worksheetFontPromise: Promise<Uint8Array | null> | null = null;
 function loadWorksheetFont(): Promise<Uint8Array | null> {
@@ -173,7 +184,7 @@ export default function Home() {
     [dlLevel, setDlLevel] = useState(2),
     [dlSteps, setDlSteps] = useState<WorksheetStepCount>(5),
     [dlAnswers, setDlAnswers] = useState(true),
-    [dlName, setDlName] = useState(''),
+    [dlNames, setDlNames] = useState(''),
     [dlBusy, setDlBusy] = useState(false);
   const installEvent = useRef<InstallEvent | null>(null),
     recorded = useRef(''),
@@ -193,7 +204,14 @@ export default function Home() {
   const pdfRequest = { size: dlSize, level: dlLevel, steps: dlSteps };
   const pdfPlan = worksheetPlan(pdfRequest);
   const pdfPuzzleCount = pdfPlan.length * 2;
-  const pdfPageCount = pdfPlan.length * (dlAnswers ? 2 : 1);
+  const pdfNames = parseStudentNames(dlNames);
+  const pdfStudentCount = pdfNames.length;
+  const pdfNameOverflow = Math.max(
+    0,
+    dlNames.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).length -
+      MAX_STUDENT_NAMES,
+  );
+  const pdfPageCount = pdfPlan.length * Math.max(1, pdfStudentCount);
 
   useEffect(() => {
     let active = true;
@@ -435,6 +453,23 @@ export default function Home() {
       setStatus('Otomatik kopyalanamadı. Bağlantıyı seçip kopyalayabilirsin.');
     }
   }
+  function savePdf(bytes: Uint8Array, filename: string, delay = 0) {
+    const run = () => {
+      const url = URL.createObjectURL(
+        new Blob([bytes.slice()], { type: 'application/pdf' }),
+      );
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    };
+    if (delay > 0) window.setTimeout(run, delay);
+    else run();
+  }
   async function downloadWorksheet() {
     if (dlBusy) return;
     setDlBusy(true);
@@ -443,32 +478,30 @@ export default function Home() {
       await new Promise((resolve) => setTimeout(resolve, 40));
       const items = buildWorksheet(request);
       const fontBytes = await loadWorksheetFont();
-      const bytes = worksheetPdf(
+      const names = parseStudentNames(dlNames);
+      const docs = worksheetDocuments(
         items,
         {
           title: 'Sudoku · Zihin Atölyesi',
           subtitle: worksheetSubtitle(request),
           answers: dlAnswers,
           footer: 'sudokuoyna.vercel.app',
-          studentName: dlName,
+          studentNames: names,
         },
         fontBytes,
       );
       const name = worksheetFileName(request);
-      const url = URL.createObjectURL(
-        new Blob([bytes.slice()], { type: 'application/pdf' }),
-      );
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = name;
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      savePdf(docs.questions, name);
+      const pages = (items.length / 2) * Math.max(1, names.length);
+      let message = `${name} indiriliyor · ${pages} sayfa.`;
+      if (docs.answers) {
+        // İkinci dosya kısa bir gecikmeyle iner; tarayıcı iki indirmeyi sıraya koyar.
+        const answerName = worksheetAnswersFileName(request);
+        savePdf(docs.answers, answerName, 300);
+        message = `${name} (${pages} sayfa) ve cevap anahtarı indiriliyor.`;
+      }
       setDownloadOpen(false);
-      const pages = (items.length / 2) * (dlAnswers ? 2 : 1);
-      setStatus(`${name} indirildi · ${pages} sayfa.`);
+      setStatus(message);
     } catch {
       setStatus('PDF hazırlanamadı. Lütfen tekrar dene.');
     } finally {
@@ -732,7 +765,7 @@ export default function Home() {
                 onClick={() => {
                   setDlSize(size);
                   setDlLevel(level);
-                  setDlName('');
+                  setDlNames('');
                   setDownloadOpen(true);
                 }}
               >
@@ -1007,23 +1040,28 @@ export default function Home() {
           <DialogTitle>Yazdırılabilir bulmaca</DialogTitle>
           <DialogDescription>
             Her sayfada aynı seviyeden 2 bulmaca altlı üstlü yer alır, sonraki
-            sayfada bir üst basamağa geçilir. Cevap anahtarı arkadadır.
+            sayfada bir üst basamağa geçilir. Cevap anahtarı ayrı PDF olarak iner.
           </DialogDescription>
           <div className="pdf-form">
             <label className="settings-label" htmlFor="pdf-student">
-              Öğrenci adı (isteğe bağlı)
+              Öğrenci adları (isteğe bağlı)
             </label>
-            <input
+            <textarea
               id="pdf-student"
               className="pdf-name"
-              type="text"
-              value={dlName}
-              maxLength={40}
-              placeholder="Boş bırakabilirsin"
+              rows={3}
+              value={dlNames}
+              maxLength={600}
+              placeholder="Her satıra bir isim"
               autoComplete="off"
               disabled={dlBusy}
-              onChange={(event) => setDlName(event.target.value)}
+              onChange={(event) => setDlNames(event.target.value)}
             />
+            <p className="pdf-note">
+              {pdfNameOverflow > 0
+                ? `İlk 10 isim basılır; ${pdfNameOverflow} isim yok sayıldı.`
+                : 'Her satıra bir isim; en fazla 10 isim. Her isme kendi seti baştan basılır, boş bırakırsan isimsiz çıkar.'}
+            </p>
             <p className="settings-label">Başlangıç tahtası</p>
             <div className="pdf-chips">
               {SIZES.map((n) => (
@@ -1072,16 +1110,14 @@ export default function Home() {
             <p className="pdf-note pdf-route">{worksheetRoute(pdfRequest)}</p>
             <p className="pdf-note">
               {pdfPuzzleCount} bulmaca · {pdfPageCount} sayfa
+              {pdfStudentCount > 0 ? ` (${pdfStudentCount} öğrenci)` : ''}
               {dlAnswers
-                ? ` (${pdfPlan.length} soru + ${pdfPlan.length} cevap)`
-                : ''}
-              {!dlAnswers && pdfPageCount === 2
-                ? ' · tek yaprak arkalı önlü'
+                ? ` + ${pdfPlan.length} cevap sayfası (ayrı PDF)`
                 : ''}
             </p>
             <div className="preferences">
               <label htmlFor="pdf-answers">
-                Cevap anahtarı ekle
+                Cevap anahtarı (ayrı PDF)
                 <Switch
                   id="pdf-answers"
                   checked={dlAnswers}

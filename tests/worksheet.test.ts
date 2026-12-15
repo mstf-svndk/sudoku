@@ -7,6 +7,7 @@ import {
   WORKSHEET_MEDALS,
   WORKSHEET_TITLES,
   buildWorksheet,
+  worksheetAnswersFileName,
   worksheetFileName,
   worksheetPlan,
   worksheetRoute,
@@ -15,7 +16,7 @@ import {
   type WorksheetOptions,
   type WorksheetStepCount,
 } from '../lib/worksheet.ts';
-import { worksheetPdf } from '../lib/pdf.ts';
+import { worksheetDocuments, type WorksheetPdfOptions } from '../lib/pdf.ts';
 import { countSolutions } from '../lib/sudoku.ts';
 
 const fontBytes = new Uint8Array(
@@ -74,22 +75,27 @@ const pageTexts = (pdf: string) => {
   return contents.map((content) => embeddedText(pdf, content));
 };
 
-const pdfOf = (
+const docsOf = (
   request: WorksheetOptions,
-  extra: Partial<Parameters<typeof worksheetPdf>[1]> = {},
+  extra: Partial<WorksheetPdfOptions> = {},
   withFont = true,
 ) =>
-  worksheetPdf(
+  worksheetDocuments(
     buildWorksheet(request),
     {
       title: 'Sudoku Çalışma Sayfası',
       subtitle: worksheetSubtitle(request),
-      answers: false,
       footer: 'sudokuoyna.vercel.app',
       ...extra,
     },
     withFont ? fontBytes : null,
   );
+
+const questionsText = (
+  request: WorksheetOptions,
+  extra: Partial<WorksheetPdfOptions> = {},
+  withFont = true,
+) => latin1(docsOf(request, extra, withFont).questions);
 
 void test('merdiven: tahta büyüyünce seviye Çok Kolaydan başlar', () => {
   assert.equal(WORKSHEET_LADDER.length, 20);
@@ -185,9 +191,7 @@ void test('çalışma sayfası: her adım 2 bulmaca, aynı seviye yan yana', () 
     const next = meta[step].next;
     assert.equal(
       first.next,
-      next
-        ? `${next.size}×${next.size} ${next.name} · ${next.title}`
-        : null,
+      next ? `${next.size}×${next.size} ${next.name} · ${next.title}` : null,
     );
     for (const item of [first, second]) {
       assert.equal(
@@ -203,9 +207,13 @@ void test('çalışma sayfası: her adım 2 bulmaca, aynı seviye yan yana', () 
   assert.equal(boards.size, items.length);
 });
 
-void test('dosya adı, alt başlık ve rota seçime göre üretilir', () => {
+void test('dosya adı, cevap dosyası, alt başlık ve rota seçime göre üretilir', () => {
   const request = options({ size: 4, level: 2, steps: 5 });
   assert.equal(worksheetFileName(request), 'sudoku-4x4-orta-5-adim.pdf');
+  assert.equal(
+    worksheetAnswersFileName(request),
+    'sudoku-4x4-orta-5-adim-cevaplar.pdf',
+  );
   assert.equal(worksheetSubtitle(request), 'Başlangıç: 4×4 Orta · 5 adım');
   assert.equal(
     worksheetRoute(request),
@@ -213,15 +221,16 @@ void test('dosya adı, alt başlık ve rota seçime göre üretilir', () => {
   );
 });
 
-void test('PDF: geçerli başlık, sayfa sayısı, xref ve gömülü font', () => {
+void test('PDF: soru dosyası geçerli, xref sağlam, font gömülü, cevap yok', () => {
   const request = options({ size: 4, level: 2, steps: 4 });
-  const text = latin1(pdfOf(request));
+  const text = questionsText(request, { answers: true });
   assert.ok(text.startsWith('%PDF-1.4'));
   assert.ok(text.trimEnd().endsWith('%%EOF'));
   assert.match(text, /\/Count 4\b/);
   assert.equal(text.match(/\/Type \/Page\b/g)?.length, 4);
   assert.equal(text.match(/\(1\. Bulmaca\) Tj/g)?.length, 4);
   assert.equal(text.match(/\(2\. Bulmaca\) Tj/g)?.length, 4);
+  assert.ok(!text.includes('Çözüm'));
   assert.ok(text.includes('/Subtype /Type0'));
   assert.ok(text.includes('/ToUnicode'));
   assert.ok(text.includes('/FontFile2'));
@@ -244,63 +253,21 @@ void test('PDF: geçerli başlık, sayfa sayısı, xref ve gömülü font', () =
   }
 });
 
-void test('PDF: isim her sayfada, boş bırakılınca yazılmaz', () => {
-  const request = options({ size: 4, level: 1, steps: 3 });
-  const named = embeddedText(latin1(pdfOf(request, { studentName: 'Şeyma Yağmur' })));
-  assert.equal(named.match(/Şeyma Yağmur/g)?.length, 3);
-  assert.ok(named.includes('1. Adım · 4×4 Kolay · Çırak'));
-  assert.ok(named.indexOf('Şeyma Yağmur') < named.indexOf('1. Adım'));
-
-  const anonymous = embeddedText(latin1(pdfOf(request, { studentName: '   ' })));
-  assert.ok(!anonymous.includes('Şeyma'));
-  assert.ok(anonymous.includes('1. Adım · 4×4 Kolay · Çırak'));
-
-  const long = embeddedText(
-    latin1(pdfOf(request, { studentName: 'Ayşe Nur Gülşah Doğanay' })),
-  );
-  assert.ok(long.includes('Ayşe Nur Gülşah Doğanay'));
-});
-
-void test('PDF: çözüm sayfasında da isim yazılır, teşvik işareti yazılmaz', () => {
+void test('cevap anahtarı ayrı PDF: adım sırası, isimsiz, teşvik işareti yok', () => {
   const request = options({ size: 4, level: 1, steps: 2 });
-  const embedded = embeddedText(
-    latin1(pdfOf(request, { answers: true, studentName: 'Şeyma Yağmur' })),
-  );
-  assert.equal(embedded.match(/Şeyma Yağmur/g)?.length, 4);
-  assert.ok(
-    embedded.indexOf('Şeyma Yağmur') <
-      embedded.indexOf('Çözüm · 1. Adım · 4×4 Kolay'),
-  );
-  const pages = pageTexts(latin1(pdfOf(request, { answers: true, studentName: 'Şeyma Yağmur' })));
-  assert.equal(pages.length, 4);
-  for (const [index, page] of pages.entries()) {
-    assert.ok(page.includes('Şeyma Yağmur'), `${index + 1}. sayfada isim olmalı`);
-    const solution = index % 2 === 1;
-    assert.equal(page.includes('Sonraki:'), !solution, `${index + 1}. sayfa`);
-    assert.equal(page.includes('★'), !solution, `${index + 1}. sayfa`);
-  }
-});
-
-void test('PDF: çok uzun isim sayfaya taşmadan kısaltılır', () => {
-  const request = options({ size: 12, level: 4, steps: 1 });
-  const embedded = embeddedText(
-    latin1(pdfOf(request, { studentName: 'W'.repeat(60) })),
-  );
-  assert.ok(embedded.includes('…'));
-  assert.ok(!embedded.includes('W'.repeat(40)));
-});
-
-void test('PDF: cevap anahtarı kendi bulmaca sayfasının arkasına gelir', () => {
-  const request = options({ size: 4, level: 1, steps: 2 });
-  const text = latin1(pdfOf(request, { answers: true }));
-  assert.match(text, /\/Count 4\b/);
-  assert.equal(text.match(/\/Type \/Page\b/g)?.length, 4);
+  const docs = docsOf(request, { answers: true });
+  assert.ok(docs.answers);
+  const text = latin1(docs.answers);
+  assert.match(text, /\/Count 2\b/);
+  assert.equal(text.match(/\/Type \/Page\b/g)?.length, 2);
   assert.equal(text.match(/\(Çözüm · 1\. Bulmaca\) Tj/g)?.length, 2);
+  assert.equal(text.match(/\(Çözüm · 2\. Bulmaca\) Tj/g)?.length, 2);
+  assert.ok(text.includes('(Sayfa 1 / 2) Tj'));
+  assert.ok(text.includes('(Sayfa 2 / 2) Tj'));
+
   const embedded = embeddedText(text);
   const order = [
-    '1. Adım · 4×4 Kolay · Çırak',
     'Çözüm · 1. Adım · 4×4 Kolay',
-    '2. Adım · 4×4 Orta · Kâşif',
     'Çözüm · 2. Adım · 4×4 Orta',
   ].map((label) => {
     const index = embedded.indexOf(label);
@@ -308,13 +275,96 @@ void test('PDF: cevap anahtarı kendi bulmaca sayfasının arkasına gelir', () 
     return index;
   });
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  // Çözüm sayfasında teşvik işaretleri yok, yalnız isim ve çözüm satırı.
-  assert.ok(!embedded.includes('Sonraki: 4×4 Uzman'));
+  assert.ok(!embedded.includes('Sonraki:'));
+  assert.ok(!embedded.includes('★'));
+  assert.ok(!embedded.includes('Kâşif'));
+  assert.ok(embedded.includes('Başlangıç: 4×4 Kolay · 2 adım'));
+
+  assert.equal(docsOf(request, { answers: false }).answers, null);
+});
+
+void test('PDF: isim her sayfada, boş bırakılınca yazılmaz', () => {
+  const request = options({ size: 4, level: 1, steps: 3 });
+  const named = embeddedText(
+    questionsText(request, { studentNames: ['Şeyma Yağmur'] }),
+  );
+  assert.equal(named.match(/Şeyma Yağmur/g)?.length, 3);
+  assert.ok(named.includes('1. Adım · 4×4 Kolay · Çırak'));
+  assert.ok(named.indexOf('Şeyma Yağmur') < named.indexOf('1. Adım'));
+
+  const anonymous = embeddedText(
+    questionsText(request, { studentNames: ['   ', ''] }),
+  );
+  assert.ok(!anonymous.includes('Şeyma'));
+  assert.ok(anonymous.includes('1. Adım · 4×4 Kolay · Çırak'));
+
+  const long = embeddedText(
+    questionsText(request, { studentNames: ['Ayşe Nur Gülşah Doğanay'] }),
+  );
+  assert.ok(long.includes('Ayşe Nur Gülşah Doğanay'));
+});
+
+void test('çoklu isim: her isme tam set, isim isim arka arkaya', () => {
+  const request = options({ size: 4, level: 1, steps: 2 });
+  const extra: Partial<WorksheetPdfOptions> = {
+    studentNames: ['Ayşe Yılmaz', 'Ali Kaya'],
+    answers: true,
+  };
+  const docs = docsOf(request, extra);
+  const pages = pageTexts(latin1(docs.questions));
+  assert.equal(pages.length, 4);
+  assert.ok(pages[0].includes('Ayşe Yılmaz') && pages[0].includes('1. Adım · 4×4 Kolay'));
+  assert.ok(pages[1].includes('Ayşe Yılmaz') && pages[1].includes('2. Adım · 4×4 Orta'));
+  assert.ok(pages[2].includes('Ali Kaya') && pages[2].includes('1. Adım · 4×4 Kolay'));
+  assert.ok(pages[3].includes('Ali Kaya') && pages[3].includes('2. Adım · 4×4 Orta'));
+  assert.ok(!pages[0].includes('Ali Kaya'));
+  assert.ok(latin1(docs.questions).includes('(Sayfa 4 / 4) Tj'));
+
+  // Cevap anahtarı tek kopya, isimsiz: isim sayısından bağımsız.
+  const answers = latin1(docs.answers!);
+  assert.match(answers, /\/Count 2\b/);
+  assert.ok(answers.includes('(Sayfa 2 / 2) Tj'));
+  assert.ok(!answers.includes('Ayşe'));
+  assert.ok(!answers.includes('Ali Kaya'));
+  const answerPages = pageTexts(answers);
+  assert.ok(answerPages[0].includes('Çözüm · 1. Adım · 4×4 Kolay'));
+  assert.ok(answerPages[1].includes('Çözüm · 2. Adım · 4×4 Orta'));
+});
+
+void test('çoklu isim: en fazla 10 isim, fazlası yok sayılır', () => {
+  const request = options({ size: 4, level: 1, steps: 1 });
+  const many = Array.from({ length: 12 }, (_, index) => `Öğrenci ${index + 1}`);
+  const text = questionsText(request, { studentNames: many });
+  const embedded = embeddedText(text);
+  assert.equal(embedded.match(/Öğrenci \d+/g)?.length, 10);
+  assert.ok(embedded.includes('Öğrenci 10'));
+  assert.ok(!embedded.includes('Öğrenci 11'));
+  assert.equal(text.match(/\/Type \/Page\b/g)?.length, 10);
+  assert.ok(text.includes('(Sayfa 10 / 10) Tj'));
+
+  // İsimlerin başındaki/sonundaki boşluklar kırpılır, boş satırlar atlanır.
+  const trimmed = embeddedText(
+    questionsText(request, {
+      studentNames: ['  Ali   Kaya  ', '', '  ', 'Zeynep  Demir'],
+    }),
+  );
+  assert.ok(trimmed.includes('Ali Kaya'));
+  assert.ok(trimmed.includes('Zeynep Demir'));
+  assert.equal(trimmed.match(/Ali Kaya/g)?.length, 1);
+});
+
+void test('PDF: çok uzun isim sayfaya taşmadan kısaltılır', () => {
+  const request = options({ size: 12, level: 4, steps: 1 });
+  const embedded = embeddedText(
+    questionsText(request, { studentNames: ['W'.repeat(60)] }),
+  );
+  assert.ok(embedded.includes('…'));
+  assert.ok(!embedded.includes('W'.repeat(40)));
 });
 
 void test('PDF: 12×12 tahtada harf sembolleri ve kalın kutu çizgileri', () => {
   const request = options({ size: 12, level: 0, steps: 1 });
-  const text = latin1(pdfOf(request, { answers: true }));
+  const text = questionsText(request);
   const embedded = embeddedText(text);
   assert.ok(embedded.includes('1. Adım · 12×12 Çok Kolay · Kare Fatihi'));
   assert.ok(embedded.includes('Sonraki: 12×12 Kolay · Elmas Kâşif'));
@@ -322,36 +372,65 @@ void test('PDF: 12×12 tahtada harf sembolleri ve kalın kutu çizgileri', () =>
   assert.match(text, /\((A|B|C)\) Tj/);
   // kutu sınırları 1.3 pt kalın çizgiyle çizilmeli.
   assert.match(text, /1\.3 w/);
-  // her bulmacanın 144 hücresi çözümde dolu olmalı.
   const letters = (text.match(/\([ABC]\) Tj/g) ?? []).length;
   assert.ok(letters > 0);
+
+  const docs = docsOf(request, { answers: true });
+  const answerText = latin1(docs.answers!);
+  assert.ok(answerText.includes('(Çözüm · 1. Bulmaca) Tj'));
+  assert.match(answerText, /\((A|B|C)\) Tj/);
+  assert.ok(embeddedText(answerText).includes('Çözüm · 1. Adım · 12×12 Çok Kolay'));
 });
 
-void test('PDF: sayfa sayısı adım ve cevap anahtarı seçimine uyar', () => {
+void test('PDF: sayfa sayısı adım ve isim sayısına uyar', () => {
   const cases = [
-    { steps: 1, answers: false, pages: 1 },
-    { steps: 3, answers: false, pages: 3 },
-    { steps: 5, answers: false, pages: 5 },
-    { steps: 5, answers: true, pages: 10 },
-    { steps: 2, answers: true, pages: 4 },
+    { steps: 1, names: 0, pages: 1 },
+    { steps: 3, names: 0, pages: 3 },
+    { steps: 5, names: 0, pages: 5 },
+    { steps: 5, names: 1, pages: 5 },
+    { steps: 5, names: 2, pages: 10 },
+    { steps: 4, names: 3, pages: 12 },
   ] as const;
   for (const item of cases) {
-    const request = options({
-      size: 4,
-      level: 2,
-      steps: item.steps,
-    });
-    const text = latin1(pdfOf(request, { answers: item.answers }));
+    const request = options({ size: 4, level: 2, steps: item.steps });
+    const names = Array.from(
+      { length: item.names },
+      (_, index) => `Öğrenci ${index + 1}`,
+    );
+    const docs = docsOf(request, { studentNames: names, answers: true });
+    const text = latin1(docs.questions);
     assert.match(text, new RegExp(`/Count ${item.pages}\\b`));
     assert.equal(text.match(/\/Type \/Page\b/g)?.length, item.pages);
+    const answers = latin1(docs.answers!);
+    assert.match(answers, new RegExp(`/Count ${item.steps}\\b`));
   }
 });
 
-void test('PDF: font yoksa Latin-1 yedeğiyle yine geçerli çıktı üretir', () => {
+void test('PDF: font yoksa ya da bozuksa Latin-1 yedeğiyle geçerli çıktı', () => {
   const request = options({ size: 4, level: 2, steps: 1 });
-  const text = latin1(pdfOf(request, { studentName: 'Ahmet Yılmaz' }, false));
+  const text = questionsText(
+    request,
+    { studentNames: ['Ahmet Yılmaz'], answers: true },
+    false,
+  );
   assert.ok(!text.includes('/F3'));
   assert.ok(!text.includes('/FontFile2'));
   assert.ok(text.includes('(Ahmet Yilmaz · 1. Adim · 4×4 Orta · Kâsif) Tj'));
   assert.ok(text.includes('(1. Bulmaca) Tj'));
+
+  const broken = worksheetDocuments(
+    buildWorksheet(request),
+    {
+      title: 'Sudoku Çalışma Sayfası',
+      subtitle: worksheetSubtitle(request),
+      footer: 'sudokuoyna.vercel.app',
+      studentNames: ['Ahmet Yılmaz'],
+      answers: true,
+    },
+    new Uint8Array([1, 2, 3, 4]),
+  );
+  const brokenText = latin1(broken.questions);
+  assert.ok(!brokenText.includes('/F3'));
+  assert.ok(brokenText.includes('(Ahmet Yilmaz · 1. Adim · 4×4 Orta · Kâsif) Tj'));
+  assert.ok(broken.answers);
 });

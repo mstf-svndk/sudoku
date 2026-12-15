@@ -31,12 +31,20 @@ export type WorksheetPdfOptions = {
   title: string;
   /** Printed at the bottom next to the footer, e.g. "Başlangıç: 9×9 · Kolay". */
   subtitle: string;
-  /** Print the solved grids on extra pages. */
-  answers: boolean;
-  /** Bottom-left footer. */
+  /** Printed at the bottom-left footer. */
   footer: string;
-  /** Printed on every page when non-empty. */
-  studentName?: string;
+  /**
+   * One entry per printed copy. Each name gets the full question set, one
+   * after another; empty means a single unnamed copy. At most ten are used.
+   */
+  studentNames?: string[];
+  /** Build the answer key as its own PDF (never appended to the questions). */
+  answers?: boolean;
+};
+
+export type WorksheetDocuments = {
+  questions: Uint8Array;
+  answers: Uint8Array | null;
 };
 
 const PAGE_W = 595.28;
@@ -48,6 +56,7 @@ const NEXT_BASELINE = BAND_BASELINE - 11;
 const HEADER_RULE = NEXT_BASELINE - 7;
 const GAP = 16;
 const NAME_LIMIT = 40;
+const MAX_NAMES = 10;
 
 const num = (value: number) => {
   const rounded = Math.round(value * 100) / 100;
@@ -568,6 +577,13 @@ function cleanName(value?: string) {
   return (value ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_LIMIT);
 }
 
+function cleanStudentNames(value?: string[]) {
+  return (value ?? [])
+    .map((name) => cleanName(name))
+    .filter(Boolean)
+    .slice(0, MAX_NAMES);
+}
+
 function chunk<T>(items: T[], size: number) {
   const rows: T[][] = [];
   for (let i = 0; i < items.length; i += size) rows.push(items.slice(i, i + size));
@@ -670,16 +686,10 @@ function drawPuzzleBand(
   }
 }
 
-function drawSolutionBand(
-  sheet: Sheet,
-  item: SheetPuzzle,
-  name: string,
-  font: PdfFont | null,
-) {
+function drawSolutionBand(sheet: Sheet, item: SheetPuzzle, font: PdfFont | null) {
   const label = `Çözüm · ${item.stepLabel ?? item.label}`;
   if (!font) {
-    const plain = [name, label].filter(Boolean).join(' · ');
-    const fitted = fitPlainText(plain, 11.5, PAGE_W - MARGIN * 2);
+    const fitted = fitPlainText(label, 11.5, PAGE_W - MARGIN * 2);
     sheet.text(fitted.text, MARGIN, BAND_BASELINE, {
       size: fitted.size,
       bold: true,
@@ -687,32 +697,7 @@ function drawSolutionBand(
     });
     return;
   }
-  const labelSize = 11.5;
-  const labelWidth = glyphTextWidth(font, label, labelSize);
-  const separator = ' · ';
-  const separatorWidth = name ? glyphTextWidth(font, separator, labelSize) : 0;
-  let x = MARGIN;
-  if (name) {
-    const fitted = fitGlyphName(
-      font,
-      name,
-      labelSize,
-      Math.max(36, PAGE_W - MARGIN - MARGIN - separatorWidth - labelWidth),
-    );
-    sheet.text(fitted.text, x, BAND_BASELINE, {
-      font,
-      size: fitted.size,
-      shade: 0.1,
-    });
-    x += glyphTextWidth(font, fitted.text, fitted.size);
-    sheet.text(separator, x, BAND_BASELINE, {
-      font,
-      size: labelSize,
-      shade: 0.5,
-    });
-    x += separatorWidth;
-  }
-  sheet.text(label, x, BAND_BASELINE, { font, size: labelSize, shade: 0.45 });
+  sheet.text(label, MARGIN, BAND_BASELINE, { font, size: 11.5, shade: 0.45 });
 }
 
 function drawPage(
@@ -722,17 +707,18 @@ function drawPage(
   pageCount: number,
   solved: boolean,
   font: PdfFont | null,
+  studentName = '',
 ) {
   const sheet = new Sheet();
   const first = items[0];
-  const name = cleanName(options.studentName);
+  const name = cleanName(studentName);
 
   sheet.text(options.title, MARGIN, HEADER_TOP, {
     size: 10.5,
     bold: true,
     shade: 0.25,
   });
-  if (solved) drawSolutionBand(sheet, first, name, font);
+  if (solved) drawSolutionBand(sheet, first, font);
   else drawPuzzleBand(sheet, first, name, font);
   sheet.line(MARGIN, HEADER_RULE, PAGE_W - MARGIN, HEADER_RULE, 0.7);
 
@@ -859,11 +845,11 @@ function assemble(pages: string[], font: PdfFont | null): Uint8Array {
   return bytes;
 }
 
-export function worksheetPdf(
+export function worksheetDocuments(
   items: SheetPuzzle[],
   options: WorksheetPdfOptions,
   fontBytes?: Uint8Array | null,
-): Uint8Array {
+): WorksheetDocuments {
   if (!items.length) throw new Error('Yazdırılacak bulmaca yok.');
   let font: PdfFont | null = null;
   if (fontBytes?.length) {
@@ -875,18 +861,31 @@ export function worksheetPdf(
     }
   }
   const rows = chunk(items, 2);
-  const pageCount = options.answers ? rows.length * 2 : rows.length;
-  const pages: string[] = [];
+  const names = cleanStudentNames(options.studentNames);
+  const copies = names.length > 0 ? names : [''];
+
+  // Her isim için tüm adımlar baştan basılır: Ayşe'nin 5 sayfası, Ali'nin 5
+  // sayfası, sonra sıradaki isim.
+  const questionPages: string[] = [];
+  const questionCount = rows.length * copies.length;
   let pageNumber = 1;
-  rows.forEach((row) => {
-    pages.push(drawPage(row, options, pageNumber, pageCount, false, font));
-    pageNumber += 1;
-    // Cevaplar hemen kendi bulmaca sayfasının arkasına gelir; arkalı önlü
-    // yazdırınca her sayfanın arkası kendi cevap anahtarı olur.
-    if (options.answers) {
-      pages.push(drawPage(row, options, pageNumber, pageCount, true, font));
+  for (const name of copies) {
+    for (const row of rows) {
+      questionPages.push(
+        drawPage(row, options, pageNumber, questionCount, false, font, name),
+      );
       pageNumber += 1;
     }
-  });
-  return assemble(pages, font);
+  }
+
+  // Cevap anahtarı ayrı bir dosyadır: tek kopya, isimsiz, her adım bir sayfa.
+  let answers: Uint8Array | null = null;
+  if (options.answers) {
+    const answerPages = rows.map((row, index) =>
+      drawPage(row, options, index + 1, rows.length, true, font),
+    );
+    answers = assemble(answerPages, font);
+  }
+
+  return { questions: assemble(questionPages, font), answers };
 }

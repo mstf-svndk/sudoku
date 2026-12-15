@@ -170,6 +170,10 @@ export function worksheetFileName(options: WorksheetOptions) {
   return `sudoku-${options.size}x${options.size}-${FILE_SLUGS[options.level]}-${options.steps}-adim.pdf`;
 }
 
+export function worksheetAnswersFileName(options: WorksheetOptions) {
+  return worksheetFileName(options).replace(/\.pdf$/, '-cevaplar.pdf');
+}
+
 export function worksheetSubtitle(options: WorksheetOptions) {
   const name = PRINT_LEVEL_NAMES[options.level];
   return `Başlangıç: ${options.size}×${options.size} ${name} · ${options.steps} adım`;
